@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d1216">
+<meta name="description" content="在浏览器中播放 360° 全景视频。拖动探索、FPV 飞行、AI 自动取景并导出横竖屏短片。视频只在本机处理。">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; connect-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none'; media-src 'self' blob:; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'">
+<title>环映 HuanView · 全景视频工作台</title>
+<link rel="icon" href="./mark.svg">
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./app.mjs"></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
+<symbol id="open" viewBox="0 0 24 24"><path d="M3 18V5h7l2 3h8v3M3 19h16l3-8H6z"/></symbol>
+<symbol id="reset" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path d="M12 2v5m10 5h-5M2 12h5m5 10v-5"/><circle cx="12" cy="12" r="1"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4v16l14-8z"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M7 5v14M17 5v14"/></symbol>
+<symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zm13 0q3 3 0 6m3-9q5 6 0 12"/></symbol>
+<symbol id="silent" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zm13 1 5 5m0-5-5 5"/></symbol>
+<symbol id="full" viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5"/></symbol>
+<symbol id="ai" viewBox="0 0 24 24"><path d="m10 4 2.3 7L19 13l-6.7 2.2L10 22l-2.2-6.8L1 13l6.8-2zM19 2v6m3-3h-6"/></symbol>
+<symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 10a3.2 3.2 0 1 1 5 2c-1.6 1-2 1.6-2 2m0 3h.01"/></symbol>
+<symbol id="mouse" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/></symbol>
+<symbol id="tune" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol>
+<symbol id="fly" viewBox="0 0 24 24"><path d="m3 9 18-6-6 18-3-8zM12 13l9-10"/></symbol>
+</svg>
+<main>
+<header>
+  <h1><img width="40" height="40" src="./mark.svg" alt="">环映 <span>HuanView</span></h1>
+  <div class="local"><svg><use href="#lock"/></svg>仅在此设备处理</div>
+  <button id="help" title="使用帮助" aria-label="使用帮助"><svg><use href="#info"/></svg></button>
+  <button id="pick" class="ghost"><svg><use href="#open"/></svg>打开全景视频</button>
+  <input id="file" type="file" accept="video/*,.mov,.m4v,.mp4,.webm,.insv" hidden>
+</header>
+<section id="viewer" aria-label="全景播放器">
+  <canvas id="sphere" aria-label="拖动查看四周，滚轮或双指缩放" tabindex="0"></canvas>
+  <div class="hud"><div class="tag"><span id="badge">360°</span><b id="name">暮光湖畔 · 示例</b></div>
+    <button id="compass" title="重置视角 (R)" aria-label="重置视角">
+      <svg viewBox="-25 -25 50 50"><circle r="22" stroke-dasharray="1 4.76" opacity=".7"/><g id="needle"><path d="M0-17 6 4 0 2-6 4Z" fill="#a4ffdf" stroke="none"/><path d="M0 16 5 6 0 4-5 6Z" fill="white" stroke="none"/></g></svg>
+    </button>
+  </div>
+  <div id="tip"><svg><use href="#mouse"/></svg><span>拖动探索全景 · 滚轮缩放</span></div>
+  <div class="bar">
+    <input type="range" min="0" max="24" step="0.01" value="0" id="seek" aria-label="播放进度">
+    <div class="controls">
+      <button id="toggle" aria-label="播放或暂停" title="播放或暂停 (空格)"><svg><use href="#play"/></svg></button>
+      <button id="volume" aria-label="静音或开启声音" title="声音"><svg><use href="#silent"/></svg></button>
+      <time id="clock">00:00</time><span class="slash">/</span><time id="duration">00:24</time>
+      <div class="spacer"></div>
+      <div id="pose"></div>
+      <button id="home" title="重置视角 (R)" aria-label="重置视角"><svg><use href="#reset"/></svg></button>
+      <button id="expand" title="全屏 (F)" aria-label="切换全屏"><svg><use href="#full"/></svg></button>
+    </div>
+  </div>
+  <div id="drop" hidden>松开以播放全景视频</div>
+</section>
+<div id="message" role="alert" hidden></div>
+<section id="work" aria-label="取景和出片">
+  <div class="modes" role="group" aria-label="预览方式">
+    <button id="free" aria-pressed="true">自由视角</button>
+    <button id="fpv" aria-pressed="false"><svg><use href="#fly"/></svg>FPV 跟随</button>
+  </div>
+  <div class="spacer"></div>
+  <div class="actions">
+    <button id="settings" class="ghost" title="出片设置"><svg><use href="#tune"/></svg><span id="config">16:9 · 15 秒 · 720p</span></button>
+    <button id="create" class="primary"><svg><use href="#ai" /></svg><span>AI 一键出片</span></button>
+  </div>
+</section>
+<footer><span>Copyright © 2026 Nankong. 保留所有权利</span><a href="https://github.com/dashizhihuan2018-source/huanview" target="_blank" rel="noopener noreferrer">查看源码 ↗</a><a href="https://github.com/dashizhihuan2018-source/huanview/blob/main/LICENSE.md" target="_blank" rel="noopener noreferrer">非商用免费 · 商用需书面授权</a></footer>
+</main>
+<dialog id="guide">
+<h2>打开你的全景世界</h2>
+<p>拖入已拼接的单目 2:1 等距柱状全景视频，推荐 H.264 MP4。影石 INSV 请先在 Studio 拼接导出。浏览器须能解码该文件。</p>
+<p>拖动转向，双指或滚轮缩放。空格播放，方向键旋转，R 回正，F 全屏。FPV 根据显著区域规划平滑路线，弱信号时参考当前方向。</p>
+<p>AI 使用在合成场景上训练的小型神经网络估计视觉焦点，不识别身份。自动出片会挑选片段，切到固定视角可锁定当前方向。录制期间请保持页面可见，浏览器决定输出格式及原声支持。</p>
+<p>素材、取景和成片均保留在设备上。适用于非商业用途，<a href="https://github.com/dashizhihuan2018-source/huanview/blob/main/LICENSE.md" target="_blank" rel="noopener noreferrer">商用需事先书面授权</a>。</p>
+<form method="dialog"><button id="demo" value="demo">回到内置示例</button><button class="primary" value="ok">知道了</button></form>
+</dialog>
+<dialog id="options">
+<h2>出片设置</h2>
+<label>取景方式<select id="mode"><option value="ai">AI 自动取景</option><option value="fixed">锁定当前视角</option></select></label>
+<label>画幅<select id="aspect"><option>16:9</option><option>9:16</option><option>1:1</option></select></label>
+<label>时长<select id="length"><option value="15">15 秒</option><option value="30">30 秒</option><option value="60">60 秒</option><option value="0">全片</option></select></label>
+<label>短边分辨率<select id="size"><option value="720">720p</option><option value="1080">1080p</option></select></label>
+<p id="note"></p>
+<form method="dialog"><button value="cancel">取消</button><button value="apply" class="primary">应用设置</button></form>
+</dialog>
+<dialog id="job">
+<h2 id="phase">正在分析画面</h2>
+<progress max="1" value="0" aria-label="处理进度"></progress>
+<p id="status" aria-live="polite"></p>
+<button id="cancel" class="ghost">取消</button>
+</dialog>
+<dialog id="result">
+<h2>成片已就绪</h2>
+<video id="film" controls playsinline></video>
+<p id="summary"></p>
+<form method="dialog"><button>返回</button><a class="primary" id="save" download><svg><use href="#down"/></svg>保存成片</a></form>
+</dialog>
+<noscript>播放全景视频需要启用 JavaScript。</noscript>
+</body>
+</html>
